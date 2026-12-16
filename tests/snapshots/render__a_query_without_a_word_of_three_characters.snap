@@ -1,0 +1,30 @@
+---
+source: tests/render.rs
+expression: "render::search(&view(directory(), \"ox it\", vec![notes_session()]))"
+---
+# Search: ox it
+
+*1 result in 1 session, `/home/dev/app`: 0 contain every word of the query, 1 by meaning only*
+
+*The query has no word of 3 or more characters, so the search is by meaning only.*
+
+## 1. Release notes 0.2
+
+`aaaa2222` · 2026-03-01 09:00 – 2026-03-02 17:45 · turns 0–1 · 1 result in turn 1 · *archived*
+
+**#1 🤖 Claude · 2026-03-01 09:01** · by meaning only · `claudegrep read aaaa2222 --from 1.0`
+
+> - token refresh is fixed
+
+---
+
+**Reading more**
+
+- `contains every word`: the result has every word of 3 or more characters of the query, as a part of its text, in any case; punctuation at the ends of a query word is dropped, and shorter words are not checked. `by meaning only`: the result is there because its meaning is close, and it may not contain the words
+- `-B N`, `-A N`, `-C N` on this search: the N chunks before, after or around each result
+- `-n N` on this search: more results, so more sessions (now 8)
+- `--exact` on this search: only the results that contain every word of the query; no result by meaning, so zero results mean that no indexed text in this scope and time window has the words
+- `--since 2w`, `--until 2026-10-01`: only sessions active in that window
+- `claudegrep read <id> --from TURN.PART`: read on from a result, paged; each page ends with the `--from` that continues it
+- `claudegrep read <id> --outline`: one line per turn, to pick where to read
+- `--deep` on read: also tool calls, tool results and thinking

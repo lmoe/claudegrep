@@ -209,6 +209,15 @@ impl Store {
         Ok(stmt.raw_query().mapped(|row| row.get(0)).collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Whether the text of the chunk with `hash` matches `fts_query`, which the text index decides like in `lexical`.
+    pub fn chunk_text_matches(&self, hash: &ChunkHash, fts_query: &str) -> Result<bool> {
+        Ok(self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM chunk_fts WHERE rowid = ?1 AND chunk_fts MATCH ?2)",
+            params![hash.fts_rowid(), fts_query],
+            |row| row.get(0),
+        )?)
+    }
+
     pub fn gc_vectors(&self) -> Result<usize> {
         Ok(self.conn.execute("DELETE FROM vectors WHERE hash NOT IN (SELECT hash FROM chunks)", [])?)
     }

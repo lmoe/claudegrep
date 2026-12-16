@@ -4,6 +4,6 @@ expression: "render::search(&view)"
 ---
 # Search: nothing
 
-*0 matches in 0 sessions, `/home/dev/app`*
+*0 results in 0 sessions, `/home/dev/app`*
 
 *(the only session in `/home/dev/app` is the current one, which search skips; `claudegrep --all search` covers every project)*

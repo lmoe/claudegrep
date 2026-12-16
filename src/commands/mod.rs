@@ -20,7 +20,10 @@ pub fn dispatch(command: Command, setup: Setup) -> Result<String> {
         Command::Config(args) => render::config(&config::run(&setup.store, &args)?),
         Command::List => render::list(&list::run(&setup.open(Needs::Index)?)?),
         Command::Read(options) => render::read(&read::run(&setup.open(Needs::Index)?, &options)?),
-        Command::Search { query, options } => render::search(&search::run(&mut setup.open(Needs::Embedding)?, &query.join(" "), options)?),
+        Command::Search { query, options } => {
+            let needs = if options.exact { Needs::Index } else { Needs::Embedding };
+            render::search(&search::run(&mut setup.open(needs)?, &query.join(" "), options)?)
+        }
         Command::Index => render::index(&index::run(&mut setup.open(Needs::Embedding)?)?),
         Command::Status => render::status(&status::run(&setup.open(Needs::Index)?)?),
         Command::Forget { session } => render::forget(&forget::run(&mut setup.open(Needs::Index)?, &session)?),
