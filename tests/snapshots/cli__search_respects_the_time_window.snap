@@ -6,7 +6,7 @@ expression: "Project::new().embed(&[\"--all\", \"search\", \"-n\", \"3\", \"--si
 
 *3 results in 2 sessions, all projects: 0 contain every word of the query, 3 by meaning only*
 
-*No indexed text in all projects, in sessions active since 2026-01-02 00:00, contains every one of `token`, `refresh`. Tool calls, tool results, thinking and messages from other sessions are not indexed. The results below are by meaning only.*
+*No indexed text in all projects, in sessions active since 2026-01-02 00:00, contains every one of `token`, `refresh`. Tool calls, tool results, thinking and messages from other sessions are not indexed. Of a subagent only its report is indexed, and the transcripts of workflow agents are not read. The results below are by meaning only.*
 
 ## 1. Release notes 0.2
 

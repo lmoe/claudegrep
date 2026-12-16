@@ -102,7 +102,7 @@ impl SearchView {
     }
 }
 
-const NOT_INDEXED: &str = "Tool calls, tool results, thinking and messages from other sessions are not indexed.";
+const NOT_INDEXED: &str = "Tool calls, tool results, thinking and messages from other sessions are not indexed. Of a subagent only its report is indexed, and the transcripts of workflow agents are not read.";
 
 struct Group<'a> {
     rank: usize,

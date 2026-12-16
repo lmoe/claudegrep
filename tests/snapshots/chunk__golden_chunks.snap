@@ -30,10 +30,10 @@ LANG=C cargo test
 ## Fix
 
 Sort with a locale-independent key, so both machines agree. Sort with a locale-independent key, so both machines agree. Sort with a locale-independent key, so both machines agree. Sort with a locale-independent key, so both machines agree. Sort with a locale-independent key, so both machines agree. Sort with a locale-independent key, so both machines agree.
---- 2.0 agent 2026-01-01T10:03:30.000Z
+--- 3.0 agent 2026-01-01T10:04:30.000Z
 Task: Find the sort
 
-Names are sorted in src/list.rs by sort_names(), which uses the default string order.
+Names are sorted in src/list.rs by sort_names(), with the default string order, as the report says.
 --- 5.0 user 2026-01-01T10:06:00.000Z
 And this log, in Japanese?
 --- 6.0 assistant 2026-01-01T10:07:00.000Z

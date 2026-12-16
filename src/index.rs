@@ -254,7 +254,7 @@ mod tests {
     use crate::chunk::ChunkHash;
     use crate::discover::Scope;
     use crate::store::{ArchiveRow, Filter, SessionRow, StoredVector};
-    use crate::test_support::lines::{Transcript, text};
+    use crate::test_support::lines::{HANDBACK_DELIVERED, Transcript, text};
     use crate::test_support::store::TempStore;
     use crate::transcript::Turn;
 
@@ -475,13 +475,11 @@ mod tests {
     fn an_index_parsed_before_hand_back_reports_gets_them_and_embeds_only_them() {
         const REPORT: &str = "The loader lives in src/registry.rs and nowhere else in the tree.";
         let mut indexed = Indexed::new();
-        let agent = line(
-            "assistant",
-            "2026-01-01T10:00:30Z",
-            &format!(
-                r#""isSidechain":true,"message":{{"id":"r","content":[{{"type":"tool_use","id":"h","name":"SubagentHandback","input":{{"message":"{REPORT}"}}}}]}}"#
-            ),
-        );
+        let agent = Transcript::sidechain("/p")
+            .at("2026-01-01T10:00:30Z")
+            .user("Find the loader")
+            .handback("h", REPORT, HANDBACK_DELIVERED)
+            .build();
         fs::write(indexed.agent_transcript(), agent).unwrap();
         assert_eq!(indexed.refresh(), (1, 1));
         indexed.store.use_embedder("model").unwrap();

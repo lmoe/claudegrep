@@ -2,7 +2,8 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::test_support::lines::{
-    START, Transcript, agent_meta, document, image, text, thinking, tool_error, tool_reference, tool_result, tool_result_parts, tool_use,
+    HANDBACK_ALREADY_DELIVERED, HANDBACK_DELIVERED, HANDBACK_NOT_ACTIVE, START, Transcript, agent_meta, document, handback_call, image,
+    text, thinking, tool_error, tool_reference, tool_result, tool_result_parts, tool_use,
 };
 use crate::test_support::timestamp;
 
@@ -572,39 +573,93 @@ fn a_real_transcript_parses_unchanged() {
     insta::assert_debug_snapshot!(with_reports(main, report.into_iter().collect()));
 }
 
-fn handback(message: &str) -> Value {
-    tool_use("h", "SubagentHandback", json!({ "message": message }))
+const HANDED_BACK: &str = "The loader lives in src/config.rs and falls back to defaults.";
+const FIRST_REPORT: &str = "The first report says the loader is in src/old.rs and nothing else.";
+const LATER_TEXT: &str = "A text after the last call, long enough to be a report.";
+
+fn report_text(transcript: &Transcript) -> Option<String> {
+    agent_report(&transcript.build(), None).map(|report| report.text)
 }
 
-const HANDED_BACK: &str = "The loader lives in src/config.rs and falls back to defaults.";
-
 #[test]
-fn agent_report_is_the_message_of_the_hand_back_call() {
+fn agent_report_is_the_message_of_the_delivered_hand_back_call() {
     let transcript = agent()
         .user("Find the loader")
         .assistant("m1", vec![text("You've hit your session limit and this text is long enough.")])
-        .assistant("m2", vec![handback(&format!("  {HANDED_BACK}\n"))]);
+        .handback("h1", &format!("  {HANDED_BACK}\n"), HANDBACK_DELIVERED);
     let report = agent_report(&transcript.build(), None).unwrap();
     assert_eq!(report.text, HANDED_BACK);
     assert_eq!(report.timestamp.to_string(), "2026-01-01T10:02:00.000Z", "the time of the call");
     assert_eq!(report.description, "Find the loader");
 
-    let with_text =
-        agent().user("Find it").assistant("m1", vec![text("A text before the call, long enough to be a report."), handback(HANDED_BACK)]);
-    assert_eq!(agent_report(&with_text.build(), None).unwrap().text, HANDED_BACK, "a call in the same message as a text");
+    let with_text = agent()
+        .user("Find it")
+        .assistant("m1", vec![text("A text before the call, long enough to be a report."), handback_call("h1", HANDED_BACK)])
+        .user_blocks(vec![tool_result("h1", HANDBACK_DELIVERED)]);
+    assert_eq!(report_text(&with_text).as_deref(), Some(HANDED_BACK), "a call in the same message as a text");
 }
 
 #[test]
-fn a_resumed_agent_reports_what_its_last_hand_back_call_says() {
-    let transcript = agent()
-        .user("Find the loader")
-        .assistant("m1", vec![handback("The first report says the loader is in src/old.rs and nothing else.")])
-        .user("Continue and check the tests too")
-        .assistant("m2", vec![handback(HANDED_BACK)])
-        .assistant("m3", vec![text("A text after the last call, long enough to be a report.")]);
+fn a_result_is_read_as_its_first_json_object_and_what_follows_it_is_ignored() {
+    let tail = format!("{HANDBACK_DELIVERED}\n\n<system-reminder>\nThe task tools have not been used recently.\n</system-reminder>");
+    let transcript = agent().user("Find it").assistant("m1", vec![text(REPORT)]).handback("h1", HANDED_BACK, &tail);
+    assert_eq!(report_text(&transcript).as_deref(), Some(HANDED_BACK));
+    let padded =
+        agent().user("Find it").assistant("m1", vec![text(REPORT)]).handback("h1", HANDED_BACK, &format!("\n  {HANDBACK_DELIVERED}"));
+    assert_eq!(report_text(&padded).as_deref(), Some(HANDED_BACK));
+    let in_parts = agent()
+        .user("Find it")
+        .assistant("m1", vec![text(REPORT)])
+        .assistant("m2", vec![handback_call("h1", HANDED_BACK)])
+        .user_blocks(vec![tool_result_parts("h1", vec![json!({ "type": "text", "text": HANDBACK_DELIVERED })])]);
+    assert_eq!(report_text(&in_parts).as_deref(), Some(HANDED_BACK), "a result in parts");
+}
+
+#[test]
+fn a_rejected_hand_back_call_is_no_report() {
+    let not_active = agent()
+        .user("Find it")
+        .handback("h1", "An undelivered text that the agent then wrote again below.", HANDBACK_NOT_ACTIVE)
+        .assistant("m2", vec![text(REPORT)]);
+    assert_eq!(report_text(&not_active).as_deref(), Some(REPORT), "the plain text after a call that is not active");
+    let not_json = agent().user("Find it").assistant("m1", vec![text(REPORT)]).handback("h1", HANDED_BACK, "Report delivered");
+    assert_eq!(report_text(&not_json).as_deref(), Some(REPORT), "a result that is no JSON");
+    let truthy = agent().user("Find it").assistant("m1", vec![text(REPORT)]).handback("h1", HANDED_BACK, r#"{"success":"true"}"#);
+    assert_eq!(report_text(&truthy).as_deref(), Some(REPORT), "only `true` counts");
+    let without_result =
+        agent().user("Find it").assistant("m1", vec![text(REPORT)]).assistant("m2", vec![handback_call("h1", HANDED_BACK)]);
+    assert_eq!(report_text(&without_result).as_deref(), Some(REPORT), "a call without a result is not delivered");
+    let result_of_another_call = agent()
+        .user("Find it")
+        .assistant("m1", vec![text(REPORT)])
+        .assistant("m2", vec![handback_call("h1", HANDED_BACK)])
+        .user_blocks(vec![tool_result("h2", HANDBACK_DELIVERED)]);
+    assert_eq!(report_text(&result_of_another_call).as_deref(), Some(REPORT));
+}
+
+#[test]
+fn a_second_hand_back_call_that_was_rejected_does_not_replace_the_delivered_first() {
+    let transcript = agent().user("Find the loader").handback("h1", HANDED_BACK, HANDBACK_DELIVERED).handback(
+        "h2",
+        "A second report that Claude Code did not send, long enough to count.",
+        HANDBACK_ALREADY_DELIVERED,
+    );
     let report = agent_report(&transcript.build(), None).unwrap();
     assert_eq!(report.text, HANDED_BACK);
-    assert_eq!(report.timestamp.to_string(), "2026-01-01T10:03:00.000Z");
+    assert_eq!(report.timestamp.to_string(), "2026-01-01T10:01:00.000Z");
+}
+
+#[test]
+fn a_resumed_agent_reports_what_its_last_delivered_hand_back_call_says() {
+    let transcript = agent()
+        .user("Find the loader")
+        .handback("h1", FIRST_REPORT, HANDBACK_DELIVERED)
+        .user("Continue and check the tests too")
+        .handback("h2", HANDED_BACK, HANDBACK_DELIVERED)
+        .assistant("m3", vec![text(LATER_TEXT)]);
+    let report = agent_report(&transcript.build(), None).unwrap();
+    assert_eq!(report.text, HANDED_BACK);
+    assert_eq!(report.timestamp.to_string(), "2026-01-01T10:04:00.000Z");
 }
 
 #[test]
@@ -613,41 +668,45 @@ fn an_agent_without_a_hand_back_call_reports_its_last_message() {
         .user("Find the loader")
         .assistant("m1", vec![tool_use("t", "Read", json!({ "message": HANDED_BACK }))])
         .assistant("m2", vec![text(REPORT)]);
-    assert_eq!(agent_report(&transcript.build(), None).unwrap().text, REPORT);
+    assert_eq!(report_text(&transcript).as_deref(), Some(REPORT));
     let no_message = agent()
         .user("Find it")
         .assistant("m1", vec![text(REPORT)])
-        .assistant("m2", vec![tool_use("h", "SubagentHandback", json!({ "message": 5 }))]);
-    assert_eq!(agent_report(&no_message.build(), None).unwrap().text, REPORT, "a call without a text message is no call");
+        .assistant("m2", vec![tool_use("h", "SubagentHandback", json!({ "message": 5 }))])
+        .user_blocks(vec![tool_result("h", HANDBACK_DELIVERED)]);
+    assert_eq!(report_text(&no_message).as_deref(), Some(REPORT), "a call without a text message is no call");
 }
 
 #[test]
 fn a_short_hand_back_message_is_no_report_and_the_text_before_it_does_not_replace_it() {
-    let transcript = agent().user("Find it").assistant("m1", vec![text(REPORT)]).assistant("m2", vec![handback(&"x".repeat(39))]);
-    assert!(agent_report(&transcript.build(), None).is_none());
+    let short = agent().user("Find it").assistant("m1", vec![text(REPORT)]).handback("h1", &"x".repeat(39), HANDBACK_DELIVERED);
+    assert!(report_text(&short).is_none());
     let exact = "x".repeat(40);
-    let transcript = agent().user("Find it").assistant("m1", vec![text(REPORT)]).assistant("m2", vec![handback(&exact)]);
-    assert_eq!(agent_report(&transcript.build(), None).unwrap().text, exact);
+    let long_enough = agent().user("Find it").assistant("m1", vec![text(REPORT)]).handback("h1", &exact, HANDBACK_DELIVERED);
+    assert_eq!(report_text(&long_enough).as_deref(), Some(exact.as_str()));
 }
 
 #[test]
 fn a_hand_back_call_without_a_usable_time_gives_no_report() {
-    let call = json!({ "type": "assistant", "timestamp": "yesterday", "message": { "id": "m2", "content": [handback(HANDED_BACK)] } });
-    let transcript = agent().user("Find it").assistant("m1", vec![text(REPORT)]).raw(&call.to_string());
-    assert!(agent_report(&transcript.build(), None).is_none());
+    let call =
+        json!({ "type": "assistant", "timestamp": "yesterday", "message": { "id": "m2", "content": [handback_call("h1", HANDED_BACK)] } });
+    let transcript = agent()
+        .user("Find it")
+        .assistant("m1", vec![text(REPORT)])
+        .raw(&call.to_string())
+        .user_blocks(vec![tool_result("h1", HANDBACK_DELIVERED)]);
+    assert!(report_text(&transcript).is_none());
 }
 
 #[test]
 fn a_hand_back_record_in_the_main_transcript_is_not_a_turn() {
-    let record = json!({
-        "origin": { "kind": "peer", "handback": true, "senderTaskId": "x", "handbackReportText": HANDED_BACK },
-        "message": { "role": "user", "content": format!("Another Claude session sent a message: [Subagent hand-back] {HANDED_BACK}") },
-    });
+    let origin = json!({ "kind": "peer", "handback": true, "senderTaskId": "x", "handbackReportText": HANDED_BACK });
+    let message =
+        json!({ "role": "user", "content": format!("Another Claude session sent a message: [Subagent hand-back] {HANDED_BACK}") });
     let main = Transcript::new(CWD)
         .user("Find the loader")
         .assistant("a", vec![text("Asking an agent.")])
-        .entry("user", json!({ "isMeta": true }))
-        .entry("user", json!({ "isMeta": true, "origin": record["origin"], "message": record["message"] }));
+        .entry("user", json!({ "isMeta": true, "origin": origin, "message": message }));
     let parsed = parse("s1", &main.build()).unwrap();
     assert_eq!(parsed.turns.len(), 2, "only the question and the reply");
 }
