@@ -6,7 +6,7 @@ use crate::text::char_len;
 use crate::timestamp::Timestamp;
 use crate::transcript::{Session, Turn};
 
-pub const VERSION: u32 = 7;
+pub const VERSION: u32 = 8;
 
 const MAX_CHARS: usize = 1000;
 
@@ -693,7 +693,7 @@ mod tests {
         });
         assert_eq!(
             (VERSION, combined.finalize().to_hex().as_str()),
-            (7, "8a4b70e66ae5451f4b1f41bf21edeb0357978f5d6685726b31fb0bb2a1d128e8")
+            (8, "8a4b70e66ae5451f4b1f41bf21edeb0357978f5d6685726b31fb0bb2a1d128e8")
         );
     }
 

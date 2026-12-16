@@ -6,7 +6,7 @@ expression: "Project::new().embed(&[\"search\", \"-n\", \"2\", \"-C\", \"1\",\n\
 
 *2 results in 2 sessions, `[ROOT]/work/app`: 0 contain every word of the query, 2 by meaning only*
 
-*No indexed text in `[ROOT]/work/app` contains every one of `clock`, `skew`, `between`, `local`, `time`, `and`, `UTC`. Tool calls, tool results, thinking and subagent hand-back messages are not indexed. The results below are by meaning only.*
+*No indexed text in `[ROOT]/work/app` contains every one of `clock`, `skew`, `between`, `local`, `time`, `and`, `UTC`. Tool calls, tool results, thinking and messages from other sessions are not indexed. The results below are by meaning only.*
 
 ## 1. Fix token refresh
 

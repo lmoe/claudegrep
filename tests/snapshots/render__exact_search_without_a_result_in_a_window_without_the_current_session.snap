@@ -6,4 +6,4 @@ expression: "render::search(&view)"
 
 *0 results in 0 sessions, all projects*
 
-*No indexed text in all projects, in sessions active since 2026-03-01 00:00, contains `token`. The current session is not searched. Tool calls, tool results, thinking and subagent hand-back messages are not indexed.*
+*No indexed text in all projects, in sessions active since 2026-03-01 00:00, contains `token`. The current session is not searched. Tool calls, tool results, thinking and messages from other sessions are not indexed.*

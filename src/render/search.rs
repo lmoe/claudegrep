@@ -102,7 +102,7 @@ impl SearchView {
     }
 }
 
-const NOT_INDEXED: &str = "Tool calls, tool results, thinking and subagent hand-back messages are not indexed.";
+const NOT_INDEXED: &str = "Tool calls, tool results, thinking and messages from other sessions are not indexed.";
 
 struct Group<'a> {
     rank: usize,

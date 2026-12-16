@@ -15,10 +15,15 @@ impl Entry {
     }
 }
 
-/// What a subagent reported back: its last assistant message, described by its `.meta.json` or else its prompt.
+/// What a subagent reported back, described by its `.meta.json` or else its prompt. That is the `message` of its last
+/// `SubagentHandback` call, or else its last assistant message. A short hand-back message is no report: the text
+/// before it is not what the subagent handed back.
 pub fn agent_report(content: &str, meta: Option<&str>) -> Option<AgentTurn> {
     let entries: Vec<Entry> = entries(content).collect();
-    let (timestamp, text) = last_assistant_message(&entries)?;
+    let (timestamp, text) = match last_handback_message(&entries) {
+        Some((entry, message)) => (entry.parsed_timestamp()?, message.trim().to_owned()),
+        None => last_assistant_message(&entries)?,
+    };
     if char_len(&text) < MIN_REPORT_CHARS {
         return None;
     }
@@ -27,6 +32,22 @@ pub fn agent_report(content: &str, meta: Option<&str>) -> Option<AgentTurn> {
 }
 
 const MIN_REPORT_CHARS: usize = 40;
+
+const HANDBACK_TOOL: &str = "SubagentHandback";
+
+/// The last entry with a `SubagentHandback` call that has a text `message`, and that message.
+fn last_handback_message(entries: &[Entry]) -> Option<(&Entry, &str)> {
+    entries.iter().filter(|entry| entry.kind == Kind::Assistant).rev().find_map(|entry| {
+        let Message { content: Content::Blocks(blocks), .. } = entry.message.as_ref()? else {
+            return None;
+        };
+        let message = blocks.iter().rev().find_map(|block| match block {
+            ContentBlock::ToolUse { name: Some(name), input, .. } if name == HANDBACK_TOOL => input.get("message")?.as_str(),
+            _ => None,
+        })?;
+        Some((entry, message))
+    })
+}
 
 /// The timestamp of the last assistant message's last entry, and the message's text. Claude Code writes an entry per
 /// content block, so the entries of one API message share its id. An entry without an id is a message of its own.

@@ -12,7 +12,7 @@ const SESSION: &str = "eeee1111-0000-4000-8000-000000000001";
 const NEIGHBOUR: &str = "eeee2222-0000-4000-8000-000000000002";
 const PELICAN: &str = "A pelican colony nests on the island";
 const SCOPE: &str = "`[ROOT]/work/app`";
-const NOT_INDEXED: &str = "Tool calls, tool results, thinking and subagent hand-back messages are not indexed.";
+const NOT_INDEXED: &str = "Tool calls, tool results, thinking and messages from other sessions are not indexed.";
 
 const ZEBRA_AND_QUAGGA: &str = "The zebra and the quagga cross the river at dawn";
 const ZEBRA: &str = "Only a zebra stands near the water hole";

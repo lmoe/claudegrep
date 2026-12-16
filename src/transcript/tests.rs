@@ -571,3 +571,83 @@ fn a_real_transcript_parses_unchanged() {
     let report = agent_report(include_str!("fixtures/agent.jsonl"), Some(include_str!("fixtures/agent.meta.json")));
     insta::assert_debug_snapshot!(with_reports(main, report.into_iter().collect()));
 }
+
+fn handback(message: &str) -> Value {
+    tool_use("h", "SubagentHandback", json!({ "message": message }))
+}
+
+const HANDED_BACK: &str = "The loader lives in src/config.rs and falls back to defaults.";
+
+#[test]
+fn agent_report_is_the_message_of_the_hand_back_call() {
+    let transcript = agent()
+        .user("Find the loader")
+        .assistant("m1", vec![text("You've hit your session limit and this text is long enough.")])
+        .assistant("m2", vec![handback(&format!("  {HANDED_BACK}\n"))]);
+    let report = agent_report(&transcript.build(), None).unwrap();
+    assert_eq!(report.text, HANDED_BACK);
+    assert_eq!(report.timestamp.to_string(), "2026-01-01T10:02:00.000Z", "the time of the call");
+    assert_eq!(report.description, "Find the loader");
+
+    let with_text =
+        agent().user("Find it").assistant("m1", vec![text("A text before the call, long enough to be a report."), handback(HANDED_BACK)]);
+    assert_eq!(agent_report(&with_text.build(), None).unwrap().text, HANDED_BACK, "a call in the same message as a text");
+}
+
+#[test]
+fn a_resumed_agent_reports_what_its_last_hand_back_call_says() {
+    let transcript = agent()
+        .user("Find the loader")
+        .assistant("m1", vec![handback("The first report says the loader is in src/old.rs and nothing else.")])
+        .user("Continue and check the tests too")
+        .assistant("m2", vec![handback(HANDED_BACK)])
+        .assistant("m3", vec![text("A text after the last call, long enough to be a report.")]);
+    let report = agent_report(&transcript.build(), None).unwrap();
+    assert_eq!(report.text, HANDED_BACK);
+    assert_eq!(report.timestamp.to_string(), "2026-01-01T10:03:00.000Z");
+}
+
+#[test]
+fn an_agent_without_a_hand_back_call_reports_its_last_message() {
+    let transcript = agent()
+        .user("Find the loader")
+        .assistant("m1", vec![tool_use("t", "Read", json!({ "message": HANDED_BACK }))])
+        .assistant("m2", vec![text(REPORT)]);
+    assert_eq!(agent_report(&transcript.build(), None).unwrap().text, REPORT);
+    let no_message = agent()
+        .user("Find it")
+        .assistant("m1", vec![text(REPORT)])
+        .assistant("m2", vec![tool_use("h", "SubagentHandback", json!({ "message": 5 }))]);
+    assert_eq!(agent_report(&no_message.build(), None).unwrap().text, REPORT, "a call without a text message is no call");
+}
+
+#[test]
+fn a_short_hand_back_message_is_no_report_and_the_text_before_it_does_not_replace_it() {
+    let transcript = agent().user("Find it").assistant("m1", vec![text(REPORT)]).assistant("m2", vec![handback(&"x".repeat(39))]);
+    assert!(agent_report(&transcript.build(), None).is_none());
+    let exact = "x".repeat(40);
+    let transcript = agent().user("Find it").assistant("m1", vec![text(REPORT)]).assistant("m2", vec![handback(&exact)]);
+    assert_eq!(agent_report(&transcript.build(), None).unwrap().text, exact);
+}
+
+#[test]
+fn a_hand_back_call_without_a_usable_time_gives_no_report() {
+    let call = json!({ "type": "assistant", "timestamp": "yesterday", "message": { "id": "m2", "content": [handback(HANDED_BACK)] } });
+    let transcript = agent().user("Find it").assistant("m1", vec![text(REPORT)]).raw(&call.to_string());
+    assert!(agent_report(&transcript.build(), None).is_none());
+}
+
+#[test]
+fn a_hand_back_record_in_the_main_transcript_is_not_a_turn() {
+    let record = json!({
+        "origin": { "kind": "peer", "handback": true, "senderTaskId": "x", "handbackReportText": HANDED_BACK },
+        "message": { "role": "user", "content": format!("Another Claude session sent a message: [Subagent hand-back] {HANDED_BACK}") },
+    });
+    let main = Transcript::new(CWD)
+        .user("Find the loader")
+        .assistant("a", vec![text("Asking an agent.")])
+        .entry("user", json!({ "isMeta": true }))
+        .entry("user", json!({ "isMeta": true, "origin": record["origin"], "message": record["message"] }));
+    let parsed = parse("s1", &main.build()).unwrap();
+    assert_eq!(parsed.turns.len(), 2, "only the question and the reply");
+}

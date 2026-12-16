@@ -6,7 +6,7 @@ expression: "render::search(&view(directory(), \"skew\", vec![group]))"
 
 *2 results in 1 session, `/home/dev/app`: 0 contain every word of the query, 2 by meaning only*
 
-*No indexed text in `/home/dev/app` contains `skew`. Tool calls, tool results, thinking and subagent hand-back messages are not indexed. The results below are by meaning only.*
+*No indexed text in `/home/dev/app` contains `skew`. Tool calls, tool results, thinking and messages from other sessions are not indexed. The results below are by meaning only.*
 
 ## 1. Fix token refresh
 
