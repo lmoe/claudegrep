@@ -267,7 +267,12 @@ impl Cli {
             },
             Some(_) => {
                 if let Some(name) = before.first_given() {
-                    Self::command().error(ErrorKind::ArgumentConflict, format!("the argument '{name}' only applies to search")).exit();
+                    Self::command()
+                        .error(
+                            ErrorKind::ArgumentConflict,
+                            format!("the argument '{name}' is a search option; the options of another command go after that command"),
+                        )
+                        .exit();
                 }
             }
             None => {}

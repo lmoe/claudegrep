@@ -35,7 +35,7 @@ impl Display for SearchView {
         if total == 0 {
             writeln!(f, "*")?;
         } else if self.exact_only {
-            writeln!(f, ": all contain every word of the query*")?;
+            writeln!(f, ": {} every word of the query*", plural(total, "it contains", "all contain"))?;
         } else {
             let contain = plural(exact, "contains", "contain");
             writeln!(f, ": {exact} {contain} every word of the query, {} by meaning only*", total - exact)?;
@@ -172,8 +172,8 @@ impl Display for ReadingMore<'_> {
         write!(
             f,
             "\n---\n\n**Reading more**\n\n\
-             - `contains every word`: the result has every word of the query, as a part of its text, in any case; \
-             punctuation at the ends of a query word is dropped. `by meaning only`: the result is there because its \
+             - `contains every word`: the result has every word of 3 or more characters of the query, as a part of its \
+             text, in any case; punctuation at the ends of a query word is dropped, and shorter words are not checked. `by meaning only`: the result is there because its \
              meaning is close, and it may not contain the words\n\
              - `-B N`, `-A N`, `-C N` on this search: the N chunks before, after or around each result\n\
              - `-n N` on this search: more results, so more sessions (now {limit})\n\

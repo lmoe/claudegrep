@@ -214,7 +214,7 @@ fn the_negative_line_names_the_scope_the_word_is_missing_from() {
     let out = exact(&fixture, &app, &["search", "--exact", "pelican"]);
     assert!(out.contains(&format!("*No indexed text in {SCOPE} contains `pelican`.")), "{out}");
     let all = exact(&fixture, &app, &["--all", "search", "--exact", "pelican"]);
-    assert!(all.contains("*1 result in 1 session, all projects: all contain every word of the query*"), "{all}");
+    assert!(all.contains("*1 result in 1 session, all projects: it contains every word of the query*"), "{all}");
     assert!(!all.contains("No indexed text"), "{all}");
     let normal = fixture.run_with_model(&app, &["search", "-n", "20", "pelican"], &[]).success();
     assert!(normal.contains(&format!("*No indexed text in {SCOPE} contains `pelican`.")), "{normal}");
@@ -273,5 +273,8 @@ fn a_search_option_given_before_and_after_search_is_rejected() {
 fn a_search_option_before_another_command_is_rejected() {
     let (fixture, app) = project();
     let error = fixture.run_in(&app, &["--exact", "list"]).usage_error();
-    assert!(error.starts_with("error: the argument '--exact' only applies to search\n"), "{error}");
+    assert!(
+        error.starts_with("error: the argument '--exact' is a search option; the options of another command go after that command\n"),
+        "{error}"
+    );
 }
