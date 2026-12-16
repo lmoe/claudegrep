@@ -23,7 +23,7 @@ after Claude Code deletes old transcripts (cleanupPeriodDays, 30 days by default
 
 WORKFLOW
   claudegrep \"how did we fix the token refresh\"   find sessions and the places that fit it, by words or meaning
-  claudegrep --exact SamplingInterval             only results with every word of the query; none means no indexed text has it
+  claudegrep --exact SamplingInterval             only results with every word of the query; none means no indexed text here has it
   claudegrep read <id> --outline                  one line per turn: the session's table of contents
   claudegrep read <id> --from 12.0                read from turn 12; output is paged, the end names the next --from
   claudegrep read <id> --from 12.0 --deep         the same with tool calls, tool results and thinking
@@ -106,6 +106,40 @@ pub struct SearchOptions {
     pub exact: bool,
 }
 
+impl SearchOptions {
+    /// Both sets of options in one. A given option that both sets name is returned as its name in the error.
+    fn merge(self, other: Self) -> Result<Self, &'static str> {
+        fn one<T>(first: Option<T>, second: Option<T>, name: &'static str) -> Result<Option<T>, &'static str> {
+            match (first, second) {
+                (Some(_), Some(_)) => Err(name),
+                (first, second) => Ok(first.or(second)),
+            }
+        }
+        if self.exact && other.exact {
+            return Err("--exact");
+        }
+        Ok(Self {
+            limit: one(self.limit, other.limit, "--limit <LIMIT>")?,
+            before: one(self.before, other.before, "--before <N>")?,
+            after: one(self.after, other.after, "--after <N>")?,
+            context: one(self.context, other.context, "--context <N>")?,
+            exact: self.exact || other.exact,
+        })
+    }
+
+    fn first_given(self) -> Option<&'static str> {
+        [
+            (self.limit.is_some(), "--limit <LIMIT>"),
+            (self.before.is_some(), "--before <N>"),
+            (self.after.is_some(), "--after <N>"),
+            (self.context.is_some(), "--context <N>"),
+            (self.exact, "--exact"),
+        ]
+        .into_iter()
+        .find_map(|(given, name)| given.then_some(name))
+    }
+}
+
 #[derive(Args)]
 pub struct ReadOptions {
     #[arg(help = "Session id (a unique prefix is enough) or its number from `list`")]
@@ -151,9 +185,9 @@ pub enum Command {
         long_about = "Search messages, replies and subagent reports. Ranking combines semantic \
                       similarity with exact word matches. The page always fills up to the limit, so \
                       a result may be there by meaning alone. Each result says if it contains every \
-                      word of the query (words of 3 or more characters, case ignored) or is by meaning \
+                      word of the query (words of 3 or more characters; a word counts as a part of the text, in any case, and punctuation at its ends is dropped) or is by meaning \
                       only. --exact lists only the results that contain every word. Zero results then \
-                      mean that no indexed text has them. Tool calls, tool results, thinking and \
+                      mean that no indexed text in the scope and time window has them. Tool calls, tool results, thinking and \
                       subagent hand-back messages are not indexed. Results are grouped by session, \
                       best session first, and each result names its position for `read --from`."
     )]
@@ -209,7 +243,8 @@ impl Cli {
     /// misses both when one stands before the subcommand and the other after it: the value after the subcommand replaces
     /// the one before it.
     pub fn parse_arguments() -> Self {
-        let cli = Self::parse();
+        let mut cli = Self::parse();
+        cli.merge_search_options();
         if under_count(std::env::args_os()) > 1 {
             Self::command().error(ErrorKind::ArgumentConflict, "the argument '--under <DIR>' cannot be used multiple times").exit();
         }
@@ -217,6 +252,26 @@ impl Cli {
             Self::command().error(ErrorKind::ArgumentConflict, "the argument '--all' cannot be used with '--under <DIR>'").exit();
         }
         cli
+    }
+
+    /// The search options before an explicit `search` count like the ones after it. An option given on both sides, or
+    /// before another command, is an error: it would otherwise be lost without a message.
+    fn merge_search_options(&mut self) {
+        let before = self.search;
+        match &mut self.command {
+            Some(Command::Search { options, .. }) => match before.merge(*options) {
+                Ok(merged) => *options = merged,
+                Err(name) => Self::command()
+                    .error(ErrorKind::ArgumentConflict, format!("the argument '{name}' cannot be used multiple times"))
+                    .exit(),
+            },
+            Some(_) => {
+                if let Some(name) = before.first_given() {
+                    Self::command().error(ErrorKind::ArgumentConflict, format!("the argument '{name}' only applies to search")).exit();
+                }
+            }
+            None => {}
+        }
     }
 
     pub fn into_command(self) -> (Command, Global) {

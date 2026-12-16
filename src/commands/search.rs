@@ -10,7 +10,8 @@ use crate::view::SearchView;
 
 pub fn run(app: &mut App, query: &str, options: SearchOptions) -> Result<SearchView> {
     let filter = Filter { exclude: current_session(), ..app.filter.clone() };
-    let only_current = app.store.count_sessions(&app.filter)? > 0 && app.store.count_sessions(&filter)? == 0;
+    let sessions = app.store.count_sessions(&app.filter)?;
+    let only_current = sessions > 0 && app.store.count_sessions(&filter)? == 0;
     let window = window(options, app.config.limit);
     let groups = if options.exact {
         search::find_exact(&app.store, &filter, query, window)?
@@ -29,6 +30,10 @@ pub fn run(app: &mut App, query: &str, options: SearchOptions) -> Result<SearchV
         limit: window.limit,
         exact_only: options.exact,
         any_text_has_every_word,
+        since: filter.since,
+        until: filter.until,
+        skipped_current: filter.exclude.is_some(),
+        no_sessions: sessions == 0,
         only_current,
         groups,
         moved_root: app.moved_root(),

@@ -9,7 +9,7 @@ SCOPE
 
 WORKFLOW
   claudegrep "how did we fix the token refresh"   find sessions and the places that fit it, by words or meaning
-  claudegrep --exact SamplingInterval             only results with every word of the query; none means no indexed text has it
+  claudegrep --exact SamplingInterval             only results with every word of the query; none means no indexed text here has it
   claudegrep read <id> --outline                  one line per turn: the session's table of contents
   claudegrep read <id> --from 12.0                read from turn 12; output is paged, the end names the next --from
   claudegrep read <id> --from 12.0 --deep         the same with tool calls, tool results and thinking

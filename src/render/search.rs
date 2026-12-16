@@ -37,7 +37,8 @@ impl Display for SearchView {
         } else if self.exact_only {
             writeln!(f, ": all contain every word of the query*")?;
         } else {
-            writeln!(f, ": {exact} contain every word of the query, {} by meaning only*", total - exact)?;
+            let contain = plural(exact, "contains", "contain");
+            writeln!(f, ": {exact} {contain} every word of the query, {} by meaning only*", total - exact)?;
         }
         if let Some(note) = self.note(total, exact) {
             write!(f, "\n*{note}*\n")?;
@@ -49,6 +50,8 @@ impl Display for SearchView {
             write!(f, "{}", ReadingMore { command: &invocation(scope), limit: self.limit })
         } else if self.only_current {
             write!(f, "\n{}", only_current(scope))
+        } else if self.exact_only && !self.no_sessions {
+            Ok(())
         } else {
             write!(f, "\n{}", nothing_here(scope, "search", self.moved_root.as_deref()))
         }
@@ -61,7 +64,6 @@ impl SearchView {
         if total == 0 && !self.exact_only {
             return None;
         }
-        let place = scope_name(&self.scope);
         if self.words.is_empty() {
             return Some(if self.exact_only {
                 "--exact needs a word of 3 or more characters, and the query has none.".to_owned()
@@ -79,8 +81,24 @@ impl SearchView {
         }
         let words = self.words.iter().map(|word| format!("`{word}`")).collect::<Vec<_>>().join(", ");
         let contains = if self.words.len() == 1 { words } else { format!("every one of {words}") };
+        let place = scope_name(&self.scope);
+        let window = self.window().map(|window| format!(", in sessions active {window},")).unwrap_or_default();
+        let skipped = if self.skipped_current { " The current session is not searched." } else { "" };
         let ending = if self.exact_only || total == 0 { "" } else { " The results below are by meaning only." };
-        Some(format!("No indexed text in {place} contains {contains}. {NOT_INDEXED}{ending}"))
+        Some(format!("No indexed text in {place}{window} contains {contains}.{skipped} {NOT_INDEXED}{ending}"))
+    }
+}
+
+impl SearchView {
+    /// The `--since` and `--until` window as words, when there is one.
+    fn window(&self) -> Option<String> {
+        let at = |timestamp| Clock::LOCAL.date_time(timestamp);
+        match (self.since, self.until) {
+            (None, None) => None,
+            (Some(since), None) => Some(format!("since {}", at(since))),
+            (None, Some(until)) => Some(format!("until {}", at(until))),
+            (Some(since), Some(until)) => Some(format!("from {} to {}", at(since), at(until))),
+        }
     }
 }
 
@@ -132,7 +150,7 @@ impl Display for Passage<'_> {
             if self.hit.range.len() > 1 {
                 f.write_str(" · result")?;
             }
-            f.write_str(if self.hit.exact { " · has every word" } else { " · by meaning only" })?;
+            f.write_str(if self.hit.exact { " · contains every word" } else { " · by meaning only" })?;
             write!(f, " · `{} read {} --from {}.{}`", self.command, self.group.session.short_id(), passage.turn, passage.part)?;
             if self.hit.elsewhere > 0 {
                 let elsewhere = self.hit.elsewhere;
@@ -154,12 +172,13 @@ impl Display for ReadingMore<'_> {
         write!(
             f,
             "\n---\n\n**Reading more**\n\n\
-             - `has every word`: that result contains every word of the query. `by meaning only`: it is there \
-             because its meaning is close, and it may not contain the words\n\
+             - `contains every word`: the result has every word of the query, as a part of its text, in any case; \
+             punctuation at the ends of a query word is dropped. `by meaning only`: the result is there because its \
+             meaning is close, and it may not contain the words\n\
              - `-B N`, `-A N`, `-C N` on this search: the N chunks before, after or around each result\n\
              - `-n N` on this search: more results, so more sessions (now {limit})\n\
              - `--exact` on this search: only the results that contain every word of the query; \
-             no result by meaning, so zero results mean that no indexed text has the words\n\
+             no result by meaning, so zero results mean that no indexed text in this scope and time window has the words\n\
              - `--since 2w`, `--until 2026-10-01`: only sessions active in that window\n\
              - `{command} read <id> --from TURN.PART`: read on from a result, paged; each page \
              ends with the `--from` that continues it\n\

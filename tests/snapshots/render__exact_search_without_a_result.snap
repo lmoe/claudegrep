@@ -7,5 +7,3 @@ expression: "render::search(&view)"
 *0 results in 0 sessions, `/home/dev/app`*
 
 *No indexed text in `/home/dev/app` contains every one of `token`, `refresh`. Tool calls, tool results, thinking and subagent hand-back messages are not indexed.*
-
-*(no sessions in `/home/dev/app`; `claudegrep --all search` covers every project)*

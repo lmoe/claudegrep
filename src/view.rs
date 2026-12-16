@@ -4,6 +4,7 @@ use crate::discover::Scope;
 use crate::render::Page;
 use crate::search::SessionHits;
 use crate::store::{SessionRow, Stats};
+use crate::timestamp::Timestamp;
 
 pub struct ListView {
     pub scope: Scope,
@@ -47,6 +48,13 @@ pub struct SearchView {
     pub exact_only: bool,
     /// Whether any indexed text in scope contains every word of the query, shown or not.
     pub any_text_has_every_word: bool,
+    /// The window of `--since` and `--until` the sessions were chosen in.
+    pub since: Option<Timestamp>,
+    pub until: Option<Timestamp>,
+    /// The current session is left out of the search.
+    pub skipped_current: bool,
+    /// No session at all is in the scope and the window.
+    pub no_sessions: bool,
     /// Nothing matched because the only session in scope is the one claudegrep runs in, which search skips.
     pub only_current: bool,
     pub groups: Vec<SessionHits>,

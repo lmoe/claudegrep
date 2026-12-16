@@ -25,6 +25,10 @@ fn main() {
         ("a_page_without_an_exact_result_when_some_text_has_every_word", a_page_without_an_exact_result_when_some_text_has_every_word),
         ("a_query_without_a_word_of_three_characters", a_query_without_a_word_of_three_characters),
         ("exact_search_without_a_result", exact_search_without_a_result),
+        (
+            "exact_search_without_a_result_in_a_window_without_the_current_session",
+            exact_search_without_a_result_in_a_window_without_the_current_session,
+        ),
         ("nothing_found_anywhere", nothing_found_anywhere),
         ("only_the_current_session_is_here", only_the_current_session_is_here),
         ("sessions_in_a_directory", sessions_in_a_directory),
@@ -84,6 +88,10 @@ fn view(scope: Scope, query: &str, groups: Vec<SessionHits>) -> SearchView {
         limit: 8,
         exact_only: false,
         any_text_has_every_word,
+        since: None,
+        until: None,
+        skipped_current: false,
+        no_sessions: groups.is_empty(),
         only_current: false,
         groups,
         moved_root: None,
@@ -166,6 +174,16 @@ fn a_query_without_a_word_of_three_characters() {
 fn exact_search_without_a_result() {
     let mut view = view(directory(), "token refresh", Vec::new());
     view.exact_only = true;
+    view.no_sessions = false;
+    assert_snapshot!(render::search(&view));
+}
+
+fn exact_search_without_a_result_in_a_window_without_the_current_session() {
+    let mut view = view(Scope::All, "token", Vec::new());
+    view.exact_only = true;
+    view.no_sessions = false;
+    view.since = Some("2026-03-01T00:00:00.000Z".parse().unwrap());
+    view.skipped_current = true;
     assert_snapshot!(render::search(&view));
 }
 
