@@ -24,13 +24,24 @@ impl Display for SearchView {
         let total: usize = self.groups.iter().map(|group| group.hits.len()).sum();
         let sessions = self.groups.len();
         write!(f, "{HEADING}{}\n\n", shorten(&self.query, QUERY_CHARS))?;
-        writeln!(
+        let exact = self.groups.iter().flat_map(|group| &group.hits).filter(|hit| hit.exact).count();
+        write!(
             f,
-            "*{total} {} in {sessions} {}, {}*",
-            plural(total, "match", "matches"),
+            "*{total} {} in {sessions} {}, {}",
+            plural(total, "result", "results"),
             plural(sessions, "session", "sessions"),
             scope_name(scope)
         )?;
+        if total == 0 {
+            writeln!(f, "*")?;
+        } else if self.exact_only {
+            writeln!(f, ": all contain every word of the query*")?;
+        } else {
+            writeln!(f, ": {exact} contain every word of the query, {} by meaning only*", total - exact)?;
+        }
+        if let Some(note) = self.note(total, exact) {
+            write!(f, "\n*{note}*\n")?;
+        }
         for (rank, group) in self.groups.iter().enumerate() {
             write!(f, "{}", Group { rank: rank + 1, group, scope })?;
         }
@@ -43,6 +54,37 @@ impl Display for SearchView {
         }
     }
 }
+
+impl SearchView {
+    /// The line before the results that says what the results are.
+    fn note(&self, total: usize, exact: usize) -> Option<String> {
+        if total == 0 && !self.exact_only {
+            return None;
+        }
+        let place = scope_name(&self.scope);
+        if self.words.is_empty() {
+            return Some(if self.exact_only {
+                "--exact needs a word of 3 or more characters, and the query has none.".to_owned()
+            } else {
+                "The query has no word of 3 or more characters, so the search is by meaning only.".to_owned()
+            });
+        }
+        if self.any_text_has_every_word {
+            return (exact == 0 && total > 0).then(|| {
+                "Some indexed text contains every word of the query, but none of it is in these results. `--exact` lists it.".to_owned()
+            });
+        }
+        if self.only_current {
+            return None;
+        }
+        let words = self.words.iter().map(|word| format!("`{word}`")).collect::<Vec<_>>().join(", ");
+        let contains = if self.words.len() == 1 { words } else { format!("every one of {words}") };
+        let ending = if self.exact_only || total == 0 { "" } else { " The results below are by meaning only." };
+        Some(format!("No indexed text in {place} contains {contains}. {NOT_INDEXED}{ending}"))
+    }
+}
+
+const NOT_INDEXED: &str = "Tool calls, tool results, thinking and subagent hand-back messages are not indexed.";
 
 struct Group<'a> {
     rank: usize,
@@ -58,8 +100,8 @@ impl Display for Group<'_> {
         turns.dedup();
         write!(f, "\n## {}. {}\n\n", self.rank, session.meta.title)?;
         write!(f, "`{}` · {} · turns {} · ", meta.id, meta.span(Clock::LOCAL), meta.turn_range())?;
-        let matches = hits.len();
-        write!(f, "{matches} {} in {}", plural(matches, "match", "matches"), plural(turns.len(), "turn", "turns"))?;
+        let results = hits.len();
+        write!(f, "{results} {} in {}", plural(results, "result", "results"), plural(turns.len(), "turn", "turns"))?;
         for (index, turn) in turns.iter().enumerate() {
             write!(f, "{}{turn}", if index == 0 { " " } else { ", " })?;
         }
@@ -88,8 +130,9 @@ impl Display for Passage<'_> {
         write!(f, "\n**#{} {} · {at}**", passage.turn, role_label(passage.role))?;
         if self.index == self.hit.matched {
             if self.hit.range.len() > 1 {
-                f.write_str(" · match")?;
+                f.write_str(" · result")?;
             }
+            f.write_str(if self.hit.exact { " · has every word" } else { " · by meaning only" })?;
             write!(f, " · `{} read {} --from {}.{}`", self.command, self.group.session.short_id(), passage.turn, passage.part)?;
             if self.hit.elsewhere > 0 {
                 let elsewhere = self.hit.elsewhere;
@@ -111,10 +154,14 @@ impl Display for ReadingMore<'_> {
         write!(
             f,
             "\n---\n\n**Reading more**\n\n\
-             - `-B N`, `-A N`, `-C N` on this search: the N chunks before, after or around each match\n\
-             - `-n N` on this search: more matches, so more sessions (now {limit})\n\
+             - `has every word`: that result contains every word of the query. `by meaning only`: it is there \
+             because its meaning is close, and it may not contain the words\n\
+             - `-B N`, `-A N`, `-C N` on this search: the N chunks before, after or around each result\n\
+             - `-n N` on this search: more results, so more sessions (now {limit})\n\
+             - `--exact` on this search: only the results that contain every word of the query; \
+             no result by meaning, so zero results mean that no indexed text has the words\n\
              - `--since 2w`, `--until 2026-10-01`: only sessions active in that window\n\
-             - `{command} read <id> --from TURN.PART`: read on from a match, paged; each page \
+             - `{command} read <id> --from TURN.PART`: read on from a result, paged; each page \
              ends with the `--from` that continues it\n\
              - `{command} read <id> --outline`: one line per turn, to pick where to read\n\
              - `--deep` on read: also tool calls, tool results and thinking\n"

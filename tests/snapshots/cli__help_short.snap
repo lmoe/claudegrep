@@ -20,10 +20,11 @@ Arguments:
   [QUERY]...  What to search for (same as `claudegrep search <query>`)
 
 Options:
-  -n, --limit <LIMIT>  Number of matching chunks to show [config: limit]
-  -B, --before <N>     Also show the N chunks before each match, from the same session
-  -A, --after <N>      Also show the N chunks after each match, from the same session
-  -C, --context <N>    Also show N chunks before and after each match
+  -n, --limit <LIMIT>  Number of results to show [config: limit]
+  -B, --before <N>     Also show the N chunks before each result, from the same session
+  -A, --after <N>      Also show the N chunks after each result, from the same session
+  -C, --context <N>    Also show N chunks before and after each result
+      --exact          Only results that contain every word of the query: no results by meaning, and no model is loaded
       --all            Use every project's sessions, not only those of the current directory
       --under <DIR>    Use the sessions of DIR and of every directory below it
       --since <WHEN>   Only sessions active since WHEN: a date (2026-10-14) or an age (30m, 6h, 2d, 1w, 3mo)

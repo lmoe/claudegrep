@@ -40,7 +40,13 @@ pub struct Earlier {
 pub struct SearchView {
     pub scope: Scope,
     pub query: String,
+    /// The words of the query that the text search takes.
+    pub words: Vec<String>,
     pub limit: usize,
+    /// The results are only those that contain every word of the query (`--exact`).
+    pub exact_only: bool,
+    /// Whether any indexed text in scope contains every word of the query, shown or not.
+    pub any_text_has_every_word: bool,
     /// Nothing matched because the only session in scope is the one claudegrep runs in, which search skips.
     pub only_current: bool,
     pub groups: Vec<SessionHits>,

@@ -4,6 +4,6 @@ expression: run.success()
 ---
 # Search: workflow
 
-*0 matches in 0 sessions, `[ROOT]/work/other`*
+*0 results in 0 sessions, `[ROOT]/work/other`*
 
 *(the only session in `[ROOT]/work/other` is the current one, which search skips; `claudegrep --all search` covers every project)*

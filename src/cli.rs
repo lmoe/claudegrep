@@ -22,7 +22,8 @@ and claudegrep keeps its own compressed copy of every transcript, so sessions st
 after Claude Code deletes old transcripts (cleanupPeriodDays, 30 days by default).
 
 WORKFLOW
-  claudegrep \"how did we fix the token refresh\"   find sessions and the places that match
+  claudegrep \"how did we fix the token refresh\"   find sessions and the places that fit it, by words or meaning
+  claudegrep --exact SamplingInterval             only results with every word of the query; none means no indexed text has it
   claudegrep read <id> --outline                  one line per turn: the session's table of contents
   claudegrep read <id> --from 12.0                read from turn 12; output is paged, the end names the next --from
   claudegrep read <id> --from 12.0 --deep         the same with tool calls, tool results and thinking
@@ -30,7 +31,7 @@ WORKFLOW
 POSITIONS
   TURN.PART, e.g. 12.3. A turn is one user message, one Claude reply (everything Claude did \
 until the next user message) or one subagent report. Long turns are split into parts. Search \
-results print the exact position of each match, ready for `read --from`. A --deep page that stops \
+results print the exact position of each result, ready for `read --from`. A --deep page that stops \
 inside a reply names the place as TURN:BLOCK, e.g. 12:7. A block is one message, thinking block or \
 tool call of the reply.
 
@@ -92,15 +93,17 @@ pub struct SearchOptions {
         short = 'n',
         long,
         value_parser = positive,
-        help = "Number of matching chunks to show [config: limit]"
+        help = "Number of results to show [config: limit]"
     )]
     pub limit: Option<usize>,
-    #[arg(short = 'B', long, value_name = "N", help = "Also show the N chunks before each match, from the same session")]
+    #[arg(short = 'B', long, value_name = "N", help = "Also show the N chunks before each result, from the same session")]
     pub before: Option<usize>,
-    #[arg(short = 'A', long, value_name = "N", help = "Also show the N chunks after each match, from the same session")]
+    #[arg(short = 'A', long, value_name = "N", help = "Also show the N chunks after each result, from the same session")]
     pub after: Option<usize>,
-    #[arg(short = 'C', long, value_name = "N", help = "Also show N chunks before and after each match")]
+    #[arg(short = 'C', long, value_name = "N", help = "Also show N chunks before and after each result")]
     pub context: Option<usize>,
+    #[arg(long, help = "Only results that contain every word of the query: no results by meaning, and no model is loaded")]
+    pub exact: bool,
 }
 
 #[derive(Args)]
@@ -146,8 +149,13 @@ pub enum Command {
     #[command(
         about = "Search (the default when a query is given)",
         long_about = "Search messages, replies and subagent reports. Ranking combines semantic \
-                      similarity with exact word matches. Results are grouped by session, best \
-                      session first, and each match names its position for `read --from`."
+                      similarity with exact word matches. The page always fills up to the limit, so \
+                      a result may be there by meaning alone. Each result says if it contains every \
+                      word of the query (words of 3 or more characters, case ignored) or is by meaning \
+                      only. --exact lists only the results that contain every word. Zero results then \
+                      mean that no indexed text has them. Tool calls, tool results, thinking and \
+                      subagent hand-back messages are not indexed. Results are grouped by session, \
+                      best session first, and each result names its position for `read --from`."
     )]
     Search {
         #[arg(required = true, help = "What to search for")]

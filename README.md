@@ -44,11 +44,12 @@ Claude uses the tool once it knows that it exists and when to reach for it. Add 
 
 It sees the sessions started in the current directory and the sessions whose last `/cd` went there. When the directory has none, it sees those of its git root. `--under DIR` widens that to DIR and every directory below it, and `--all` to every project. Both go before or after the subcommand. A session is named by the 8-character id that output prints, or by its number in `list`. Reading a session from another project needs the same `--all` or `--under DIR`.
 
-- `claudegrep "token refresh bug"`: search this project. Meaning and exact words both count, results are grouped by session, and every match comes with the `read --from` command that opens it.
+- `claudegrep "token refresh bug"`: search this project. Meaning and exact words both count, results are grouped by session, and every result comes with the `read --from` command that opens it. The page always fills up to the limit. Each result says `has every word` (it contains every word of the query) or `by meaning only` (it may not contain the words), and the header counts both.
+- `claudegrep --exact "SamplingInterval"`: only the results that contain every word of the query. No result by meaning, and no model is loaded. When it finds nothing, no indexed text has the words, so the answer is a reliable "not found". Tool calls, tool results, thinking and subagent hand-back messages are not indexed.
 - `claudegrep search status`: the same search, written out. A query that is one of the words `list`, `read`, `search`, `index`, `status`, `config`, `forget` or `help` runs that command, so it needs this form.
 - `claudegrep --all "token refresh bug"`: the same over every project.
 - `claudegrep --under ~/work "token refresh bug"`: the same over the sessions in `~/work` and in every directory below it.
-- `claudegrep -n 3 -C 1 "token refresh"`: at most 3 matches, each with one passage before and after it.
+- `claudegrep -n 3 -C 1 "token refresh"`: at most 3 results, each with one passage before and after it.
 - `claudegrep --since 2w "docker build"`: only sessions active in the last two weeks. `--until` is the other end. Both take a date (`2026-10-14`) or an age (`30m`, `6h`, `2d`, `1w`, `3mo`).
 - `claudegrep list`: this project's sessions, newest first.
 - `claudegrep read <id> --outline`: one line per turn, to pick where to read.

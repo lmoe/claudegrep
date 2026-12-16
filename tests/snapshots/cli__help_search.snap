@@ -2,7 +2,7 @@
 source: tests/cli.rs
 expression: project.run(args)
 ---
-Search messages, replies and subagent reports. Ranking combines semantic similarity with exact word matches. Results are grouped by session, best session first, and each match names its position for `read --from`.
+Search messages, replies and subagent reports. Ranking combines semantic similarity with exact word matches. The page always fills up to the limit, so a result may be there by meaning alone. Each result says if it contains every word of the query (words of 3 or more characters, case ignored) or is by meaning only. --exact lists only the results that contain every word. Zero results then mean that no indexed text has them. Tool calls, tool results, thinking and subagent hand-back messages are not indexed. Results are grouped by session, best session first, and each result names its position for `read --from`.
 
 Usage: claudegrep search [OPTIONS] <QUERY>...
 
@@ -12,16 +12,19 @@ Arguments:
 
 Options:
   -n, --limit <LIMIT>
-          Number of matching chunks to show [config: limit]
+          Number of results to show [config: limit]
 
   -B, --before <N>
-          Also show the N chunks before each match, from the same session
+          Also show the N chunks before each result, from the same session
 
   -A, --after <N>
-          Also show the N chunks after each match, from the same session
+          Also show the N chunks after each result, from the same session
 
   -C, --context <N>
-          Also show N chunks before and after each match
+          Also show N chunks before and after each result
+
+      --exact
+          Only results that contain every word of the query: no results by meaning, and no model is loaded
 
       --all
           Use every project's sessions, not only those of the current directory

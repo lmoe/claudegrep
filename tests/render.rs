@@ -4,7 +4,7 @@
 use claudegrep::chunk::Role;
 use claudegrep::discover::Scope;
 use claudegrep::render;
-use claudegrep::search::{Hit, SessionHits};
+use claudegrep::search::{Hit, SessionHits, query_words};
 use claudegrep::store::{Passage, SessionRow};
 use claudegrep::transcript::SessionMeta;
 use claudegrep::view::{ListView, SearchView};
@@ -21,6 +21,10 @@ fn main() {
         ("the_same_text_in_one_other_place", the_same_text_in_one_other_place),
         ("long_query_is_shortened", long_query_is_shortened),
         ("nothing_found_in_a_directory", nothing_found_in_a_directory),
+        ("only_exact_results", only_exact_results),
+        ("a_page_without_an_exact_result_when_some_text_has_every_word", a_page_without_an_exact_result_when_some_text_has_every_word),
+        ("a_query_without_a_word_of_three_characters", a_query_without_a_word_of_three_characters),
+        ("exact_search_without_a_result", exact_search_without_a_result),
         ("nothing_found_anywhere", nothing_found_anywhere),
         ("only_the_current_session_is_here", only_the_current_session_is_here),
         ("sessions_in_a_directory", sessions_in_a_directory),
@@ -67,11 +71,23 @@ fn passage(turn: usize, part: usize, role: Role, text: &str) -> Passage {
 }
 
 const fn hit(matched: usize, range: std::ops::Range<usize>, elsewhere: usize) -> Hit {
-    Hit { matched, range, elsewhere }
+    Hit { matched, range, elsewhere, exact: false }
 }
 
 fn view(scope: Scope, query: &str, groups: Vec<SessionHits>) -> SearchView {
-    SearchView { scope, query: query.to_owned(), limit: 8, only_current: false, groups, moved_root: None }
+    let any_text_has_every_word = groups.iter().flat_map(|group| &group.hits).any(|hit| hit.exact);
+    let words = query_words(query).into_iter().map(str::to_owned).collect();
+    SearchView {
+        scope,
+        query: query.to_owned(),
+        words,
+        limit: 8,
+        exact_only: false,
+        any_text_has_every_word,
+        only_current: false,
+        groups,
+        moved_root: None,
+    }
 }
 
 fn token_session() -> SessionHits {
@@ -84,7 +100,7 @@ fn token_session() -> SessionHits {
             passage(2, 0, Role::Agent, "Task: Find token refresh\n\nTokens are refreshed in src/auth.rs."),
             passage(3, 0, Role::User, "Thanks, ship it."),
         ],
-        hits: vec![hit(1, 0..3, 0), hit(3, 3..4, 2)],
+        hits: vec![Hit { exact: true, ..hit(1, 0..3, 0) }, hit(3, 3..4, 2)],
     }
 }
 
@@ -127,6 +143,30 @@ fn long_query_is_shortened() {
 
 fn nothing_found_in_a_directory() {
     assert_snapshot!(render::search(&view(directory(), "nothing", Vec::new())));
+}
+
+fn only_exact_results() {
+    let mut group = notes_session();
+    group.hits[0].exact = true;
+    let mut view = view(directory(), "token refresh", vec![group]);
+    view.exact_only = true;
+    assert_snapshot!(render::search(&view));
+}
+
+fn a_page_without_an_exact_result_when_some_text_has_every_word() {
+    let mut view = view(directory(), "token refresh", vec![notes_session()]);
+    view.any_text_has_every_word = true;
+    assert_snapshot!(render::search(&view));
+}
+
+fn a_query_without_a_word_of_three_characters() {
+    assert_snapshot!(render::search(&view(directory(), "ox it", vec![notes_session()])));
+}
+
+fn exact_search_without_a_result() {
+    let mut view = view(directory(), "token refresh", Vec::new());
+    view.exact_only = true;
+    assert_snapshot!(render::search(&view));
 }
 
 fn nothing_found_anywhere() {

@@ -9,13 +9,30 @@ use crate::store::Filter;
 use crate::view::SearchView;
 
 pub fn run(app: &mut App, query: &str, options: SearchOptions) -> Result<SearchView> {
-    let embedder = Embedder::load(&app.config.model, app.config.threads)?;
-    embedding::embed(app, &embedder)?;
     let filter = Filter { exclude: current_session(), ..app.filter.clone() };
     let only_current = app.store.count_sessions(&app.filter)? > 0 && app.store.count_sessions(&filter)? == 0;
     let window = window(options, app.config.limit);
-    let groups = search::find(&app.store, &filter, &embedder, query, window)?;
-    Ok(SearchView { scope: filter.scope, query: query.to_owned(), limit: window.limit, only_current, groups, moved_root: app.moved_root() })
+    let groups = if options.exact {
+        search::find_exact(&app.store, &filter, query, window)?
+    } else {
+        let embedder = Embedder::load(&app.config.model, app.config.threads)?;
+        embedding::embed(app, &embedder)?;
+        search::find(&app.store, &filter, &embedder, query, window)?
+    };
+    let words = search::query_words(query).into_iter().map(str::to_owned).collect();
+    let shown_exact = groups.iter().flat_map(|group| &group.hits).any(|hit| hit.exact);
+    let any_text_has_every_word = shown_exact || search::any_text_has_every_word(&app.store, &filter, query)?;
+    Ok(SearchView {
+        scope: filter.scope,
+        query: query.to_owned(),
+        words,
+        limit: window.limit,
+        exact_only: options.exact,
+        any_text_has_every_word,
+        only_current,
+        groups,
+        moved_root: app.moved_root(),
+    })
 }
 
 fn window(options: SearchOptions, limit: usize) -> Window {
@@ -31,7 +48,7 @@ mod tests {
     use super::*;
 
     fn options(limit: Option<usize>, before: Option<usize>, after: Option<usize>, context: Option<usize>) -> SearchOptions {
-        SearchOptions { limit, before, after, context }
+        SearchOptions { limit, before, after, context, exact: false }
     }
 
     #[test]
