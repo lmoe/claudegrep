@@ -16,7 +16,7 @@ impl Entry {
 }
 
 /// What a subagent reported back, described by its `.meta.json` or else its prompt. That is the `message` of its last
-/// `SubagentHandback` call, or else its last assistant message. A short hand-back message is no report: the text
+/// delivered `SubagentHandback` call, or else its last assistant message. A short hand-back message is no report: the text
 /// before it is not what the subagent handed back.
 pub fn agent_report(content: &str, meta: Option<&str>) -> Option<AgentTurn> {
     let entries: Vec<Entry> = entries(content).collect();

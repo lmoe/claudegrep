@@ -187,8 +187,9 @@ pub enum Command {
                       a result may be there by meaning alone. Each result says if it contains every \
                       word of the query (words of 3 or more characters; a word counts as a part of the text, in any case, and punctuation at its ends is dropped) or is by meaning \
                       only. --exact lists only the results that contain every word. Zero results then \
-                      mean that no indexed text in the scope and time window has them. Tool calls, tool results, thinking and \
-                      messages from other sessions are not indexed. Of a subagent only its report is indexed, and \
+                      mean that no indexed text in the scope and time window has them. Tool calls, tool results, thinking, \
+                      slash and shell commands, and messages from other sessions are not indexed. Of a subagent only its \
+                      task and its report are indexed, and \
                       the transcripts of workflow agents are not read. Results are grouped by session, \
                       best session first, and each result names its position for `read --from`."
     )]

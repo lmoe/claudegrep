@@ -6,7 +6,7 @@ expression: "render::search(&view(directory(), \"release notes\", vec![notes_ses
 
 *1 result in 1 session, `/home/dev/app`: 0 contain every word of the query, 1 by meaning only*
 
-*No indexed text in `/home/dev/app` contains every one of `release`, `notes`. Tool calls, tool results, thinking and messages from other sessions are not indexed. Of a subagent only its report is indexed, and the transcripts of workflow agents are not read. The results below are by meaning only.*
+*No indexed text in `/home/dev/app` contains every one of `release`, `notes`. Tool calls, tool results, thinking, slash and shell commands, and messages from other sessions are not indexed. Of a subagent only its task and its report are indexed, and the transcripts of workflow agents are not read. The results below are by meaning only.*
 
 ## 1. Release notes 0.2
 

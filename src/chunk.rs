@@ -287,7 +287,9 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::test_support::lines::{HANDBACK_DELIVERED, Transcript, agent_meta, image, text, thinking, tool_result, tool_use};
+    use crate::test_support::lines::{
+        HANDBACK_ALREADY_DELIVERED, HANDBACK_DELIVERED, Transcript, agent_meta, image, text, thinking, tool_result, tool_use,
+    };
     use crate::test_support::session;
 
     fn chunk(messages: &[&str]) -> Vec<String> {
@@ -677,7 +679,8 @@ mod tests {
                 "h1",
                 "Names are sorted in src/list.rs by sort_names(), with the default string order, as the report says.",
                 HANDBACK_DELIVERED,
-            );
+            )
+            .handback("h2", "A second report that Claude Code refused, so the caller never got it.", HANDBACK_ALREADY_DELIVERED);
         let meta = agent_meta("Find the sort", Some("Explore"));
         session::parse_with_agents("golden", &main, &[(&agent, Some(&meta))])
     }
