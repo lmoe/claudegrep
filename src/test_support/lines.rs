@@ -56,6 +56,11 @@ impl Transcript {
         self.entry("assistant", json!({ "message": { "id": id, "role": "assistant", "model": model, "content": Value::Array(blocks) } }))
     }
 
+    /// A `SubagentHandback` call and the result that Claude Code records for it.
+    pub fn handback(self, id: &str, message: &str, result: &str) -> Self {
+        self.assistant(&format!("m-{id}"), vec![handback_call(id, message)]).user_blocks(vec![tool_result(id, result)])
+    }
+
     pub fn entry(mut self, kind: &str, fields: Value) -> Self {
         let mut entry = json!({
             "type": kind,
@@ -103,6 +108,15 @@ pub fn tool_use(id: &str, name: &str, input: Value) -> Value {
     block["input"] = input;
     block
 }
+
+pub fn handback_call(id: &str, message: &str) -> Value {
+    tool_use(id, "SubagentHandback", json!({ "message": message }))
+}
+
+pub const HANDBACK_DELIVERED: &str = r#"{"success":true,"message":"Report delivered to your caller."}"#;
+pub const HANDBACK_ALREADY_DELIVERED: &str =
+    r#"{"success":false,"message":"Nothing was sent: your report was already delivered (SubagentHandback delivers one report)."}"#;
+pub const HANDBACK_NOT_ACTIVE: &str = r#"{"success":false,"message":"Nothing was sent: SubagentHandback is not active for this agent. Write your report as plain text instead."}"#;
 
 pub fn tool_result(id: &str, content: &str) -> Value {
     json!({ "type": "tool_result", "tool_use_id": id, "content": content })

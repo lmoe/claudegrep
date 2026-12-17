@@ -6,7 +6,7 @@ expression: "Project::new().embed(&[\"--all\", \"search\", \"-n\", \"3\",\n\"con
 
 *3 results in 2 sessions, all projects: 0 contain every word of the query, 3 by meaning only*
 
-*No indexed text in all projects contains every one of `continuous`, `integration`, `workflow`. Tool calls, tool results, thinking and subagent hand-back messages are not indexed. The results below are by meaning only.*
+*No indexed text in all projects contains every one of `continuous`, `integration`, `workflow`. Tool calls, tool results, thinking, slash and shell commands, and messages from other sessions are not indexed. Of a subagent only its task and its report are indexed, and the transcripts of workflow agents are not read. The results below are by meaning only.*
 
 ## 1. Set up CI
 

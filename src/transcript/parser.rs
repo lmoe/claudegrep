@@ -15,10 +15,15 @@ impl Entry {
     }
 }
 
-/// What a subagent reported back: its last assistant message, described by its `.meta.json` or else its prompt.
+/// What a subagent reported back, described by its `.meta.json` or else its prompt. That is the `message` of its last
+/// delivered `SubagentHandback` call, or else its last assistant message. A short hand-back message is no report: the text
+/// before it is not what the subagent handed back.
 pub fn agent_report(content: &str, meta: Option<&str>) -> Option<AgentTurn> {
     let entries: Vec<Entry> = entries(content).collect();
-    let (timestamp, text) = last_assistant_message(&entries)?;
+    let (timestamp, text) = match last_handback_message(&entries) {
+        Some((entry, message)) => (entry.parsed_timestamp()?, message.trim().to_owned()),
+        None => last_assistant_message(&entries)?,
+    };
     if char_len(&text) < MIN_REPORT_CHARS {
         return None;
     }
@@ -27,6 +32,49 @@ pub fn agent_report(content: &str, meta: Option<&str>) -> Option<AgentTurn> {
 }
 
 const MIN_REPORT_CHARS: usize = 40;
+
+const HANDBACK_TOOL: &str = "SubagentHandback";
+
+/// The last entry with a delivered `SubagentHandback` call that has a text `message`, and that message. Claude Code
+/// rejects some calls and says so in the result, which is a JSON object, possibly followed by other text. A call
+/// without a result is not delivered.
+fn last_handback_message(entries: &[Entry]) -> Option<(&Entry, &str)> {
+    let results = tool_result_texts(entries);
+    entries.iter().filter(|entry| entry.kind == Kind::Assistant).rev().find_map(|entry| {
+        let Message { content: Content::Blocks(blocks), .. } = entry.message.as_ref()? else {
+            return None;
+        };
+        let message = blocks.iter().rev().find_map(|block| match block {
+            ContentBlock::ToolUse { id: Some(id), name: Some(name), input }
+                if name == HANDBACK_TOOL && is_delivered(results.get(id.as_str())?) =>
+            {
+                input.get("message")?.as_str()
+            }
+            _ => None,
+        })?;
+        Some((entry, message))
+    })
+}
+
+fn tool_result_texts(entries: &[Entry]) -> HashMap<&str, String> {
+    let mut results = HashMap::new();
+    for entry in entries.iter().filter(|entry| entry.kind == Kind::User) {
+        let Some(Message { content: Content::Blocks(blocks), .. }) = &entry.message else {
+            continue;
+        };
+        for block in blocks {
+            if let ContentBlock::ToolResult { tool_use_id, content, .. } = block {
+                results.insert(tool_use_id.as_str(), tool_result(content, None).text);
+            }
+        }
+    }
+    results
+}
+
+fn is_delivered(result: &str) -> bool {
+    let first = serde_json::Deserializer::from_str(result.trim_start()).into_iter::<serde_json::Value>().next();
+    matches!(first, Some(Ok(value)) if value.get("success") == Some(&serde_json::Value::Bool(true)))
+}
 
 /// The timestamp of the last assistant message's last entry, and the message's text. Claude Code writes an entry per
 /// content block, so the entries of one API message share its id. An entry without an id is a message of its own.
@@ -246,7 +294,7 @@ impl From<Content<ContentBlock>> for UserContent {
                         ContentBlock::Image => user.images += 1,
                         ContentBlock::Document { title } => user.documents.push(title.unwrap_or_else(|| "document".to_owned())),
                         ContentBlock::ToolResult { tool_use_id, content, is_error } => {
-                            user.results.push((tool_use_id, tool_result(content, is_error)));
+                            user.results.push((tool_use_id, tool_result(&content, is_error)));
                         }
                         ContentBlock::Thinking { .. } | ContentBlock::ToolUse { .. } | ContentBlock::Unknown => {}
                     }
@@ -276,15 +324,15 @@ impl SlashCommand {
     }
 }
 
-fn tool_result(content: Content<ResultPart>, is_error: Option<bool>) -> ToolResult {
+fn tool_result(content: &Content<ResultPart>, is_error: Option<bool>) -> ToolResult {
     let mut images = 0;
     let text = match content {
-        Content::Text(text) => text,
+        Content::Text(text) => text.clone(),
         Content::Blocks(parts) => {
             let mut texts = Vec::new();
             for part in parts {
                 match part {
-                    ResultPart::Text { text } => texts.push(text.unwrap_or_default()),
+                    ResultPart::Text { text } => texts.push(text.clone().unwrap_or_default()),
                     ResultPart::Image => images += 1,
                     ResultPart::ToolReference { tool_name } => {
                         texts.push(format!("[tool reference: {}]", tool_name.as_deref().unwrap_or("?")));

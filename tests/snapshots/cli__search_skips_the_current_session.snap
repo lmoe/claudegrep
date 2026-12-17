@@ -6,7 +6,7 @@ expression: out
 
 *2 results in 1 session, `[ROOT]/work/app`: 0 contain every word of the query, 2 by meaning only*
 
-*No indexed text in `[ROOT]/work/app` contains every one of `token`, `refresh`. The current session is not searched. Tool calls, tool results, thinking and subagent hand-back messages are not indexed. The results below are by meaning only.*
+*No indexed text in `[ROOT]/work/app` contains every one of `token`, `refresh`. The current session is not searched. Tool calls, tool results, thinking, slash and shell commands, and messages from other sessions are not indexed. Of a subagent only its task and its report are indexed, and the transcripts of workflow agents are not read. The results below are by meaning only.*
 
 ## 1. Release notes 0.2
 

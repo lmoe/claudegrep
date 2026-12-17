@@ -6,7 +6,7 @@ expression: "Project::new().embed(&[\"search\", \"why did the token refresh fail
 
 *8 results in 2 sessions, `[ROOT]/work/app`: 0 contain every word of the query, 8 by meaning only*
 
-*No indexed text in `[ROOT]/work/app` contains every one of `why`, `did`, `the`, `token`, `refresh`, `fail`. Tool calls, tool results, thinking and subagent hand-back messages are not indexed. The results below are by meaning only.*
+*No indexed text in `[ROOT]/work/app` contains every one of `why`, `did`, `the`, `token`, `refresh`, `fail`. Tool calls, tool results, thinking, slash and shell commands, and messages from other sessions are not indexed. Of a subagent only its task and its report are indexed, and the transcripts of workflow agents are not read. The results below are by meaning only.*
 
 ## 1. Fix token refresh
 

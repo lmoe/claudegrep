@@ -6,7 +6,7 @@ use crate::text::char_len;
 use crate::timestamp::Timestamp;
 use crate::transcript::{Session, Turn};
 
-pub const VERSION: u32 = 7;
+pub const VERSION: u32 = 8;
 
 const MAX_CHARS: usize = 1000;
 
@@ -287,7 +287,9 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::test_support::lines::{Transcript, agent_meta, image, text, thinking, tool_result, tool_use};
+    use crate::test_support::lines::{
+        HANDBACK_ALREADY_DELIVERED, HANDBACK_DELIVERED, Transcript, agent_meta, image, text, thinking, tool_result, tool_use,
+    };
     use crate::test_support::session;
 
     fn chunk(messages: &[&str]) -> Vec<String> {
@@ -672,7 +674,13 @@ mod tests {
         let agent = Transcript::sidechain("/work/app")
             .at("2026-01-01T10:02:30.000Z")
             .user("Find where file names are sorted\nLook in src.")
-            .assistant("r1", vec![text("Names are sorted in src/list.rs by sort_names(), which uses the default string order.")]);
+            .assistant("r1", vec![text("Names are sorted in src/list.rs by sort_names(), which uses the default string order.")])
+            .handback(
+                "h1",
+                "Names are sorted in src/list.rs by sort_names(), with the default string order, as the report says.",
+                HANDBACK_DELIVERED,
+            )
+            .handback("h2", "A second report that Claude Code refused, so the caller never got it.", HANDBACK_ALREADY_DELIVERED);
         let meta = agent_meta("Find the sort", Some("Explore"));
         session::parse_with_agents("golden", &main, &[(&agent, Some(&meta))])
     }
@@ -693,7 +701,7 @@ mod tests {
         });
         assert_eq!(
             (VERSION, combined.finalize().to_hex().as_str()),
-            (7, "8a4b70e66ae5451f4b1f41bf21edeb0357978f5d6685726b31fb0bb2a1d128e8")
+            (8, "753b87945006185090ed1ceff2a60fe96e5bc144116075c23f2110513d7c153c")
         );
     }
 

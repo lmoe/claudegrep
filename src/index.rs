@@ -251,9 +251,10 @@ mod tests {
     use std::time::{Duration, SystemTime};
 
     use super::*;
+    use crate::chunk::ChunkHash;
     use crate::discover::Scope;
     use crate::store::{ArchiveRow, Filter, SessionRow, StoredVector};
-    use crate::test_support::lines::{Transcript, text};
+    use crate::test_support::lines::{HANDBACK_DELIVERED, Transcript, text};
     use crate::test_support::store::TempStore;
     use crate::transcript::Turn;
 
@@ -468,6 +469,41 @@ mod tests {
         assert_eq!(indexed.refresh(), (0, 1), "the archive still holds it, so nothing is stored");
         assert_eq!(indexed.store.parse_state().unwrap()["-p/s1.jsonl"].version, chunk::VERSION);
         assert_eq!(indexed.refresh(), (0, 0));
+    }
+
+    #[test]
+    fn an_index_parsed_before_hand_back_reports_gets_them_and_embeds_only_them() {
+        const REPORT: &str = "The loader lives in src/registry.rs and nowhere else in the tree.";
+        let mut indexed = Indexed::new();
+        let agent = Transcript::sidechain("/p")
+            .at("2026-01-01T10:00:30Z")
+            .user("Find the loader")
+            .handback("h", REPORT, HANDBACK_DELIVERED)
+            .build();
+        fs::write(indexed.agent_transcript(), agent).unwrap();
+        assert_eq!(indexed.refresh(), (1, 1));
+        indexed.store.use_embedder("model").unwrap();
+
+        // The index as the parse before this one left it: the agent chunk holds the last text, not the report.
+        let stale = rusqlite::Connection::open(indexed.dir.path().join("index.sqlite")).unwrap();
+        stale
+            .execute(
+                "UPDATE chunks SET text = 'Task: x\n\nA text before the report.', hash = ?1 WHERE role = 'agent'",
+                [ChunkHash::of("Task: x\n\nA text before the report.")],
+            )
+            .unwrap();
+        stale.execute("UPDATE sessions SET parsed = parsed - 1", []).unwrap();
+        let before: Vec<_> = indexed.store.pending().unwrap().into_iter().map(|chunk| chunk.hash).collect();
+        let vectors: Vec<_> = before.iter().map(|&hash| StoredVector { hash, tokens: 1, data: &[1] }).collect();
+        indexed.store.insert_vectors(&vectors).unwrap();
+        assert_eq!(indexed.store.pending().unwrap(), []);
+
+        assert_eq!(indexed.refresh(), (0, 1));
+        let pending = indexed.store.pending().unwrap();
+        assert_eq!(pending.len(), 1, "only the report is embedded");
+        assert!(pending[0].text.ends_with(REPORT), "{}", pending[0].text);
+        assert_eq!(indexed.store.stats(&Filter::default()).unwrap().embedded, before.len() - 1, "the other vectors are kept");
+        assert_eq!(indexed.store.lexical(&Filter::default(), "\"registry.rs\"", 5).unwrap().len(), 1);
     }
 
     #[test]
